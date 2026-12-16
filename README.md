@@ -1,7 +1,7 @@
 # CPython Reference Counting & Cyclic GC Benchmark (`python` branch)
 
 **Part of:** *Garbage Collector Design Trade-offs: Go vs. JVM & CPython* (ASOIU, 2026)  
-**Owner:** `[Habib Abdullazade]`
+**Owner:** `Habib Abdullazade`
 
 ## Scope
 - CPython memory model: heap-boxed `PyObject` (`ob_refcnt`, `ob_type`), `PyGC_Head` container overhead, deterministic deallocation for acyclic graphs, and free-threading (**PEP 703**) implications.
