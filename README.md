@@ -1,43 +1,53 @@
-# Garbage Collector Design Trade-offs: Go vs. JVM & CPython
+# CPython Reference Counting & Cyclic GC Benchmark (`python` branch)
 
-**Course:** Runtime and Memory Models · Garbage Collection and Reference Counting
+**Part of:** *Garbage Collector Design Trade-offs: Go vs. JVM & CPython* (ASOIU, 2026)  
+**Owner:** `[Habib Abdullazade]`
 
-An academic study and reproducible empirical benchmark comparing **Go’s concurrent, non-generational garbage collector** (including Go 1.26’s **Green Tea GC**) against the **JVM** (OpenJDK 25: `Parallel GC`, `G1 GC`, `Generational ZGC`) and **CPython** (reference counting + generational cyclic GC).
+## Scope
+- CPython memory model: heap-boxed `PyObject` (`ob_refcnt`, `ob_type`), `PyGC_Head` container overhead, deterministic deallocation for acyclic graphs, and free-threading (**PEP 703**) implications.
+- Why reference counting fails on reference cycles (`a ↔ b`), generational cyclic GC (`Gen0/Gen1/Gen2`), shadow `gc_ref` traversal, and Gen2 promotion spikes.
 
-> **Research Question:** *Is Go’s non-generational design (Hudson, 2018) convincing, what hardware bottleneck does Green Tea GC (Go 1.26) target, and how do Go, JVM, and CPython memory-management trade-offs behave under matched empirical workloads?*
-
----
-
-## Branch Structure
-
-This repository is organized into **4 branches** — `main` holds the overall project documentation, and each runtime lives in its own dedicated branch (benchmark source file, `.gitignore`, and `README.md` with run results and chart):
-
-| Branch | Runtime / Scope | Owner | Files in Branch |
-|---|---|---|---|
-| `main` | Project overview & summary | All | `README.md` |
-| `go` | Go (Concurrent, Non-Generational GC + Green Tea GC) | Student 1 — `Fuad Abbasov` | `main.go`, `go.mod`, `README.md`, `.gitignore` |
-| `jvm` | JVM OpenJDK 25 (`Parallel GC`, `G1 GC`, `Generational ZGC`) | Student 2 — `Emil Kaybelev` | `Main.java`, `README.md`, `.gitignore` |
-| `python` | CPython (Reference Counting + Generational Cyclic GC) | Student 3 — `Hebib Abdullazade` | `main.py`, `README.md`, `.gitignore` |
-
-To inspect or run a specific runtime, switch to its branch:
-
-```bash
-git checkout go      # Go GC benchmark
-git checkout jvm     # JVM (OpenJDK 25) GC benchmark
-git checkout python  # CPython refcounting & cyclic GC benchmark
+## Structure
+```text
+.
+├── .gitignore
+├── README.md
+└── main.py
 ```
 
----
+## How to Run
+```bash
+python3 main.py
+```
 
-## Cross-Runtime Summary Chart (Matched 500k Live + 20M Churn: Go vs. JVM)
+## Benchmark Output (CPython 3.15.2 · `darwin/arm64` · `tracemalloc`)
+
+Example stdout:
+```text
+=== Part A: When is memory freed? (500k objects) ===
+Acyclic: alloc=61.1 MB -> after del=0.01 MB -> gc.collect()=0
+Cyclic:  alloc=74.4 MB -> after del=57.28 MB -> after gc=0.00 MB (collected=500000)
+
+=== Part B: Streaming 1M objects (auto GC on) ===
+Acyclic stream (1M): peak=6.11 MB, wall=1002.3 ms
+Cyclic  stream (1M): peak=42.28 MB, wall=1864.5 ms
+```
+
+| Experiment | Peak RAM (MB) | Retained after `del` (MB) | Wall Time (ms) | Collected by Cyclic GC |
+|---|---:|---:|---:|---:|
+| Part A · Acyclic (500k) | 61.13 | **0.01** | 607.2 | 0 |
+| Part A · Cyclic (500k) | 74.38 | **57.28** | 1016.0 | 500,000 |
+| Part B · Acyclic Stream (1M) | **6.11** | — | **1002.3** | 0 |
+| Part B · Cyclic Stream (1M) | **42.28** (6.9×) | — | **1864.5** (1.9×) | 698,386 (3 Gen2 sweeps) |
+
+## Chart: CPython Acyclic vs. Cyclic Memory Behavior
 
 ```mermaid
 xychart-beta
-    title "Matched Workload (Go vs. JVM): Wall Time (ms) & Total STW (ms)"
-    x-axis ["Go GOGC=100", "Go GOMEMLIMIT", "JVM Parallel", "JVM G1", "JVM Gen ZGC"]
-    y-axis "Time (ms)" 0 --> 480
-    bar [435.6, 467.3, 192.1, 206.8, 177.6]
-    line [1.67, 1.21, 96.13, 84.28, 0.29]
+    title "CPython Memory: Part A (After del) & Part B (1M Stream Peak) in MB"
+    x-axis ["Part A: Acyclic (after del)", "Part A: Cyclic (after del)", "Part B: Acyclic (peak)", "Part B: Cyclic (peak)"]
+    y-axis "Memory (MB)" 0 --> 65
+    bar [0.01, 57.28, 6.11, 42.28]
 ```
 
-> **Bars:** Wall Time (ms) · **Line:** Total STW Pause Time (ms).
+> Acyclic objects are reclaimed immediately on `del` (`ob_refcnt == 0`, 0.01 MB left). Cyclic pairs survive `del` (57.28 MB retained) and inflate streaming peak RAM by **6.9×** (42.28 MB vs. 6.11 MB) until Gen2 cyclic sweeps trigger.
