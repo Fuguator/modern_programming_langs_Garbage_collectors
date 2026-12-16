@@ -1,7 +1,7 @@
 # JVM Garbage Collector Benchmark (`jvm` branch)
 
 **Part of:** *Garbage Collector Design Trade-offs: Go vs. JVM & CPython* (ASOIU, 2026)  
-**Owner:** `Emil`
+**Owner:** `Emil Kaybelev`
 
 ## Scope
 - Generational tracing GC trade-offs: Young vs. Old isolation, TLAB bump-pointer allocation, write barriers, Card Tables / Remembered Sets, and compaction.
