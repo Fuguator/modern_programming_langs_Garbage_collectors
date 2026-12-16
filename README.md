@@ -14,7 +14,7 @@ This repository is organized into **4 branches** — `main` holds the overall pr
 
 | Branch | Runtime / Scope | Owner | Files in Branch |
 |---|---|---|---|
-| `main` | Project overview & summary | All | `README.md` |
+| `main` | Project overview & summary | All | `README.md`, `presentation_full.pptx` |
 | `go` | Go (Concurrent, Non-Generational GC + Green Tea GC) | Student 1 — `Fuad Abbasov` | `main.go`, `go.mod`, `README.md`, `.gitignore` |
 | `jvm` | JVM OpenJDK 25 (`Parallel GC`, `G1 GC`, `Generational ZGC`) | Student 2 — `Emil Kaybelev` | `Main.java`, `README.md`, `.gitignore` |
 | `python` | CPython (Reference Counting + Generational Cyclic GC) | Student 3 — `Hebib Abdullazade` | `main.py`, `README.md`, `.gitignore` |
