@@ -1,43 +1,63 @@
-# Garbage Collector Design Trade-offs: Go vs. JVM & CPython
+# Go Garbage Collector Benchmark (`go` branch)
 
-**Course:** Runtime and Memory Models · Garbage Collection and Reference Counting
+**Part of:** *Garbage Collector Design Trade-offs: Go vs. JVM & CPython* (ASOIU, 2026)  
+**Owner:** Fuad Abbasov
 
-An academic study and reproducible empirical benchmark comparing **Go’s concurrent, non-generational garbage collector** (including Go 1.26’s **Green Tea GC**) against the **JVM** (OpenJDK 25: `Parallel GC`, `G1 GC`, `Generational ZGC`) and **CPython** (reference counting + generational cyclic GC).
+## Note  
+1. It is my first experience with go in that way, so do not blame me strictly pls
+2. AI is used as a guideline and tutor. Code is written by me, however ai helped me with debugging.
+3. Readme is written by AI as well to be more demonstrative
 
-> **Research Question:** *Is Go’s non-generational design (Hudson, 2018) convincing, what hardware bottleneck does Green Tea GC (Go 1.26) target, and how do Go, JVM, and CPython memory-management trade-offs behave under matched empirical workloads?*
+## Scope
+- Concurrent, non-generational GC design (Hudson, ISMM 2018) and compile-time escape analysis.
+- **Green Tea GC (Go 1.26):** 8 KiB span-based sequential scanning and SIMD vectorization targeting DRAM cache misses.
+- Empirical trade-off measurement across `GOGC` and `GOMEMLIMIT`.
 
----
-
-## Branch Structure
-
-This repository is organized into **4 branches** — `main` holds the overall project documentation, and each runtime lives in its own dedicated branch (benchmark source file, `.gitignore`, and `README.md` with run results and chart):
-
-| Branch | Runtime / Scope | Owner | Files in Branch |
-|---|---|---|---|
-| `main` | Project overview & summary | All | `README.md` |
-| `go` | Go (Concurrent, Non-Generational GC + Green Tea GC) | Student 1 — `Fuad Abbasov` | `main.go`, `go.mod`, `README.md`, `.gitignore` |
-| `jvm` | JVM OpenJDK 25 (`Parallel GC`, `G1 GC`, `Generational ZGC`) | Student 2 — `Emil Kaybelev` | `Main.java`, `README.md`, `.gitignore` |
-| `python` | CPython (Reference Counting + Generational Cyclic GC) | Student 3 — `Hebib Abdullazade` | `main.py`, `README.md`, `.gitignore` |
-
-To inspect or run a specific runtime, switch to its branch:
-
-```bash
-git checkout go      # Go GC benchmark
-git checkout jvm     # JVM (OpenJDK 25) GC benchmark
-git checkout python  # CPython refcounting & cyclic GC benchmark
+## Structure
+```text
+.
+├── .gitignore
+├── README.md
+├── go.mod
+└── main.go
 ```
 
----
+## How to Run
+```bash
+go build -o go_gc_bench .
 
-## Cross-Runtime Summary Chart (Matched 500k Live + 20M Churn: Go vs. JVM)
+GODEBUG=gctrace=1 GOGC=50 ./go_gc_bench
+GODEBUG=gctrace=1 GOGC=100 ./go_gc_bench
+GODEBUG=gctrace=1 GOGC=400 ./go_gc_bench
+GODEBUG=gctrace=1 GOGC=off GOMEMLIMIT=128MiB ./go_gc_bench
+```
+
+## Benchmark Output (`darwin/arm64` · 500k live + 20M churn)
+
+Example stdout (`GOGC=100`):
+```text
+Wall:        435.6 ms
+GC cycles:   23
+Heap alloc:  58.0 MB
+Total alloc: 1280.0 MB
+```
+
+| Configuration | GC Cycles | Peak Heap (MB) | Wall Time (ms) | GC CPU (ms) | Total STW (ms) |
+|---|---:|---:|---:|---:|---:|
+| `GOGC=50` | 43 | 93 | 530.1 | 883.0 (7%) | 2.39 |
+| `GOGC=100` (default) | 23 | 121 | 435.6 | 457.9 (5%) | 1.67 |
+| `GOGC=400` | 6 | 294 | 364.3 | 130.1 (1%) | 0.28 |
+| `GOGC=off` + `GOMEMLIMIT=128MiB` | 19 | **118** | 467.3 | 491.3 (4%) | **1.21** |
+
+## Chart: Go `GOGC` & `GOMEMLIMIT` Trade-off (Peak Heap vs. GC CPU)
 
 ```mermaid
 xychart-beta
-    title "Matched Workload (Go vs. JVM): Wall Time (ms) & Total STW (ms)"
-    x-axis ["Go GOGC=100", "Go GOMEMLIMIT", "JVM Parallel", "JVM G1", "JVM Gen ZGC"]
-    y-axis "Time (ms)" 0 --> 480
-    bar [435.6, 467.3, 192.1, 206.8, 177.6]
-    line [1.67, 1.21, 96.13, 84.28, 0.29]
+    title "Go GC Trade-off: Peak Heap (MB) vs. GC CPU Time (ms)"
+    x-axis ["GOGC=50", "GOGC=100", "GOGC=400", "GOMEMLIMIT=128MiB"]
+    y-axis "Value (MB / ms)" 0 --> 950
+    bar [93, 121, 294, 118]
+    line [883, 458, 130, 491]
 ```
 
-> **Bars:** Wall Time (ms) · **Line:** Total STW Pause Time (ms).
+> **Bars:** Peak Heap (MB) · **Line:** GC CPU Time (ms). Lower `GOGC` saves RAM at the cost of 6.8× more GC CPU; `GOMEMLIMIT=128MiB` caps peak heap at 118 MB while keeping total STW at 1.21 ms.

@@ -1,0 +1,16 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Go build artifacts
+go_gc_bench
+*.exe
+*.test
+*.out
+
+# Logs & generated outputs
+*.log
+results/
