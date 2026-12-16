@@ -1,0 +1,14 @@
+# OS / Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Java
+*.class
+*.jar
+
+# Logs & generated outputs
+*.log
+results/
